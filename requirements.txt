@@ -1,0 +1,8 @@
+# Needed to run Fortify. Requires Python 3.10 or newer.
+Flask==3.1.3
+Flask-WTF==1.3.0
+Flask-Limiter==4.1.1
+zxcvbn==4.5.0
+bcrypt==5.1.0
+argon2-cffi==25.1.0
+requests==2.34.2

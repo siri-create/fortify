@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Fortify: password security analyzer</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Fortify</h1>
+    <p>See how a password would be attacked, and how to make it stronger.</p>
+  </header>
+
+  <main>
+    <!-- There is deliberately no <form> and no name attribute here. If JavaScript failed,
+         a form could submit the password in the page address. -->
+    <section class="card entry" aria-labelledby="entry-title">
+      <h2 id="entry-title"><label for="password">Password to test</label></h2>
+      <div class="field">
+        <input id="password" type="password" autocomplete="off"
+               autocapitalize="off" spellcheck="false" aria-describedby="privacy entry-error">
+        <button id="toggle" type="button" class="quiet" aria-pressed="false">Show</button>
+      </div>
+      <p id="entry-error" class="error" role="alert" hidden></p>
+      <p id="privacy" class="note">Use an example, not a password you rely on. What you type goes
+        only to the Fortify server on this computer, and is not stored or logged.</p>
+
+      <div class="meter" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <p class="verdict" aria-live="polite">
+        <strong id="label">Nothing entered yet</strong>
+        <span id="score"></span>
+      </p>
+    </section>
+
+    <div id="report" hidden>
+      <section class="card" aria-labelledby="patterns-title">
+        <h2 id="patterns-title">What an attacker would notice</h2>
+        <div id="strip" class="strip" aria-hidden="true"></div>
+        <ul id="findings" class="findings"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="advice-title">
+        <h2 id="advice-title">How to improve it</h2>
+        <ol id="advice"></ol>
+      </section>
+
+      <section class="card wide" aria-labelledby="metrics-title">
+        <h2 id="metrics-title">Measurements</h2>
+        <dl class="facts">
+          <div><dt>Length</dt><dd id="length"></dd></div>
+          <div><dt>Possible characters</dt><dd id="pool"></dd></div>
+          <div><dt>Character types</dt><dd id="groups"></dd></div>
+        </dl>
+        <div class="bars">
+          <div class="bar-row">
+            <span>Entropy if random</span>
+            <span class="track"><span id="pool-bar" class="fill muted"></span></span>
+            <span id="pool-bits" class="value"></span>
+          </div>
+          <div class="bar-row">
+            <span>zxcvbn estimate</span>
+            <span class="track"><span id="guess-bar" class="fill"></span></span>
+            <span id="guess-bits" class="value"></span>
+          </div>
+        </div>
+        <p id="entropy-note" class="note"></p>
+      </section>
+
+      <section class="card wide" aria-labelledby="policy-title">
+        <h2 id="policy-title">Would a website accept it?</h2>
+        <p>Many sites still demand capitals, digits and symbols. NIST, the US standards body, now
+          forbids those rules and asks for length instead.</p>
+        <div id="policies" class="policies"></div>
+        <div class="controls">
+          <span>Try an example:</span>
+          <button type="button" class="quiet" data-example="Password1!">Password1!</button>
+          <button type="button" class="quiet"
+                  data-example="walnut-orbit-canyon-velvet">walnut-orbit-canyon-velvet</button>
+        </div>
+        <p class="note">The NIST rules shown are for a password used without a second factor. NIST also
+          says to check breached passwords, which the breach check below does.</p>
+      </section>
+    </div>
+
+    <section class="card maker" aria-labelledby="maker-title">
+      <h2 id="maker-title">Passphrase generator</h2>
+      <p>Picks words at random from a list of up to 7,776. This is easier to remember than random
+        symbols.</p>
+      <div class="controls">
+        <label for="word-count">Number of words</label>
+        <select id="word-count">
+          <option>4</option><option>5</option><option selected>6</option><option>7</option>
+        </select>
+        <label for="letter-count">Letters in each word</label>
+        <select id="letter-count">
+          <option value="" selected>Any</option>
+          <option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option>
+        </select>
+      </div>
+      <div class="controls">
+        <label><input id="add-capitals" type="checkbox"> Add capital letters</label>
+        <label><input id="add-number" type="checkbox"> Add a number</label>
+        <label><input id="add-symbol" type="checkbox"> Add a special symbol</label>
+      </div>
+      <button id="generate" type="button">Generate</button>
+      <p id="maker-error" class="error" role="alert" hidden></p>
+      <div id="maker-result" class="result" hidden>
+        <p><output id="passphrase" class="passphrase"></output></p>
+        <p id="maker-note" class="note"></p>
+        <div class="controls">
+          <button id="copy" type="button" class="quiet">Copy</button>
+          <button id="use" type="button" class="quiet">Test it above</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card tool" aria-labelledby="attack-title">
+      <h2 id="attack-title">Attack simulation</h2>
+      <p>Tries 1,601,991 common passwords, then changes the most common ones the way people do:
+        capitals, swapped symbols, and endings such as 321&amp; or @2025. Common passwords fall in seconds. A full attack can take up to a minute.</p>
+      <button type="button" data-tool="attack" disabled>Run the attack</button>
+      <p class="error" role="alert" hidden></p>
+      <div class="result" aria-live="polite" hidden></div>
+    </section>
+
+    <section class="card tool" aria-labelledby="hash-title">
+      <h2 id="hash-title">Hashing demo</h2>
+      <p>Hashes the password with salted SHA-256, bcrypt and Argon2id, and times each on this
+        computer.</p>
+      <button type="button" data-tool="hash" disabled>Compare hashes</button>
+      <p class="error" role="alert" hidden></p>
+      <div class="result" aria-live="polite" hidden></div>
+    </section>
+
+    <section class="card tool" aria-labelledby="defence-title">
+      <h2 id="defence-title">Login defence simulator</h2>
+      <p>The attack simulation above is the attacker's side. This is the defender's. It imagines
+        someone guessing your password at a live login page, and shows how each defence changes the
+        time to break in.</p>
+      <div class="controls">
+        <label><input id="def-rate" type="checkbox" checked> Rate limit:</label>
+        <input id="def-rate-value" type="number" value="10" min="1" max="10000" aria-label="attempts per minute">
+        <span>attempts per minute</span>
+      </div>
+      <div class="controls">
+        <label><input id="def-lockout" type="checkbox"> Lock the account after</label>
+        <input id="def-threshold" type="number" value="5" min="1" max="1000" aria-label="wrong tries before lockout">
+        <span>wrong tries, for</span>
+        <input id="def-minutes" type="number" value="15" min="1" max="1440" aria-label="lockout minutes">
+        <span>minutes</span>
+      </div>
+      <div class="controls">
+        <label><input id="def-2fa" type="checkbox"> Require two-factor authentication</label>
+      </div>
+      <button type="button" data-tool="defence" disabled>Simulate the login attack</button>
+      <p class="error" role="alert" hidden></p>
+      <div class="result" aria-live="polite" hidden></div>
+    </section>
+
+    <section class="card tool" aria-labelledby="breach-title">
+      <h2 id="breach-title">Breach check</h2>
+      <p>Asks Have I Been Pwned whether this password has leaked. Only the first 5 characters of
+        its SHA-1 hash leave this computer.</p>
+      <button type="button" data-tool="breach" disabled>Check for breaches</button>
+      <p class="error" role="alert" hidden></p>
+      <div class="result" aria-live="polite" hidden></div>
+    </section>
+    <section class="card wide" aria-labelledby="threat-title">
+      <h2 id="threat-title">What Fortify protects against, and what it does not</h2>
+      <div class="policies">
+        <div>
+          <h3>It helps with</h3>
+          <ul class="ticks">
+            <li class="pass">Spotting weak, common or predictable passwords before you rely on them</li>
+            <li class="pass">Showing how online and offline guessing attacks work</li>
+            <li class="pass">Explaining salting, slow hashing and two-factor authentication</li>
+            <li class="pass">Checking a password against known breaches, privately</li>
+          </ul>
+        </div>
+        <div>
+          <h3>It does not</h3>
+          <ul class="ticks">
+            <li class="fail">Prove a password is safe. "Strong" and "not cracked" are estimates</li>
+            <li class="fail">Protect a password that you reuse, give to a fake website, or type on an infected device</li>
+            <li class="fail">Replace a password manager and two-factor authentication</li>
+            <li class="fail">Run safely on the public internet as it is</li>
+          </ul>
+        </div>
+      </div>
+      <p class="note">The full threat model, with the thinking behind each point, is in
+        <code>docs/THREAT_MODEL.md</code>.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>For learning only. Fortify tests passwords typed here and cannot attack accounts or websites.</p>
+  </footer>
+  <noscript><p class="error">Fortify needs JavaScript to run.</p></noscript>
+</body>
+</html>
