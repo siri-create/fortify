@@ -4,7 +4,7 @@ import math
 
 from zxcvbn import zxcvbn
 
-from . import patterns, policy
+from . import patterns, policy, rarity
 from .characters import character_groups, pool_size
 from .recommendations import build_recommendations
 from .wordlist import word_ranks
@@ -16,6 +16,17 @@ def pool_entropy_bits(password: str) -> float:
     """length x log2(pool). Only accurate if every character was chosen at random."""
     pool = pool_size(password)
     return len(password) * math.log2(pool) if pool else 0.0
+
+
+def explain_zxcvbn(result: dict) -> dict:
+    """How zxcvbn reached its score: the pieces it saw and the total number of guesses."""
+    return {
+        "guesses_log10": round(math.log10(max(1, int(result["guesses"]))), 2),
+        # Each piece also holds the matching text, so only safe fields are copied.
+        "pieces": [{"kind": m["pattern"], "start": m["i"], "end": m["j"] + 1,
+                    "guesses_log10": round(math.log10(max(1, int(m["guesses"]))), 2)}
+                   for m in result["sequence"]],
+    }
 
 
 def analyze(password: str) -> dict:
@@ -37,6 +48,8 @@ def analyze(password: str) -> dict:
         "guess_entropy_bits": round(math.log2(max(1, int(result["guesses"]))), 1),
         # False when zxcvbn recognised nothing and treated the whole password as random.
         "zxcvbn_found_pattern": any(m["pattern"] != "bruteforce" for m in result["sequence"]),
+        "zxcvbn": explain_zxcvbn(result),
+        "fortify": rarity.rate(password),
         "score": score,
         "label": LABELS[score],
         "in_wordlist": in_wordlist,

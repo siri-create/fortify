@@ -8,6 +8,8 @@ make it stronger. It is a learning project and runs only on your own computer.
 | Feature | What you see |
 |---|---|
 | Password analysis | Entropy, keyboard walks, sequences, repeats, dates, leetspeak, common words, and a zxcvbn score from 0 to 4 |
+| Fortify score | A second meter, from 0 to 10, for how rare the password is compared with the 1,601,991-word list |
+| Score explanations | The pieces and guess counts behind both scores, for the password you typed |
 | Attack simulation | A dictionary attack and a rule-based attack with a 1,601,991-word list, plus cracking time estimates |
 | Hashing demo | Salted SHA-256 (too fast for passwords) against bcrypt and Argon2id, all timed |
 | Login defence simulator | How lockouts, rate limits and two-factor authentication change the time to break in at a login |
@@ -35,6 +37,24 @@ Open <http://127.0.0.1:5050>. Press Ctrl+C in the terminal to stop.
 
 If this folder is on a Desktop that syncs with iCloud, keep the environment somewhere else, or `pip`
 and `python` can hang while files download: use `~/fortify-venv` in place of `.venv` above.
+
+### Sample passwords to try
+
+Type these to see how Fortify reacts. They are public, so never use them for a real account.
+
+| Password | zxcvbn (0 to 4) | Fortify (0 to 10) | Attack simulation | What it shows |
+|---|---|---|---|---|
+| `password` | 0 | 0 | Cracked on guess 2 | The second most common password on the list |
+| `P@ssw0rd` | 0 | 0 | Cracked | Swapping letters for symbols barely helps |
+| `Password123$` | 1 | 2 | Cracked | Has all four character types, but follows a common pattern |
+| `Dragon2015` | 1 | 2 | Cracked | A common word and a year |
+| `31/12/1999` | 1 | 2 | Survives | Not on the list, but still only a date |
+| `correcthorsebatterystaple` | 4 | 2 | Cracked | A famous example, so it is on the list although zxcvbn rates it as strong |
+| `xk7Q!m2z` | 2 | 6 | Survives | Random, but short |
+| `vK9#qLz2!mXw7&Rt` | 4 | 10 | Survives | 16 random characters |
+| `water-dragon-senorita-explain-animator-undusted` | 4 | 10 | Survives | A random six-word passphrase |
+
+"Survives" only means that this small attack did not find it.
 
 To run the tests:
 
@@ -79,6 +99,7 @@ Fortify/
 │   ├── core/                  the analysis code, with no Flask in it
 │   │   ├── analyzer.py        entropy, zxcvbn and the full report
 │   │   ├── patterns.py        pattern detectors
+│   │   ├── rarity.py          Fortify score out of 10
 │   │   ├── recommendations.py advice
 │   │   ├── passphrase.py      passphrase generator
 │   │   ├── wordlist.py        loads the word lists
@@ -130,6 +151,9 @@ Times are averages, so brute force is assumed to succeed halfway through.
   far too high for a password someone made up.
 - **zxcvbn is cautious the other way.** It allows only 10 possibilities for each character it does
   not recognise, so it underestimates truly random passwords. It knows mostly English words.
+- **The Fortify score measures rarity, not safety.** It is Fortify's own formula and has not been tested
+  against real cracking tools. It knows only its own word lists and patterns, so it overrates
+  words from other languages, names and personal details that are not on the list.
 - **Generated passphrases are overrated by the analyzer.** zxcvbn does not know which list the words
   came from, so it shows more bits than the generator does. The generator's figure is the right one.
 - **The wordlist is small by attackers' standards.** It has 1,601,991 words, and a full attack makes

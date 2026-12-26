@@ -8,6 +8,8 @@ Last updated: 26 December 2026
 
 - [x] Password analysis: entropy, keyboard walks, sequences, repeats, dates, leetspeak,
       common-password checks and the zxcvbn score
+- [x] Fortify score: a second meter, out of 10, for how rare the password is, with the working shown
+      for both scores
 - [x] Attack simulation: brute-force estimates with stated guess rates, plus dictionary and
       rule-based attacks from a 1,601,991-word list, limited to 100 million guesses or 60 seconds each,
       with a warning when a password survives but is still predictable
@@ -36,7 +38,8 @@ Last updated: 26 December 2026
 
 **How it was checked**
 
-- All 233 tests pass on Python 3.10 and 3.13 on Linux, and on your Mac.
+- All 258 tests pass on Python 3.10 and 3.13 on Linux. The 233 tests from before the Fortify score
+  also passed on your Mac.
 - The dashboard was used in Chromium at desktop and phone widths, in light and dark mode.
 - After that session, the server log and the page's requests were searched for the test password.
   It was not in the log or in any URL.
@@ -45,7 +48,6 @@ Last updated: 26 December 2026
 
 ## Not checked yet
 
-- [ ] **The GitHub workflow.** Check the **Actions** tab for a green tick.
 - [ ] **Safari and Firefox.**
 
 ## Left for you to do

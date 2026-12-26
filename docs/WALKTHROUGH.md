@@ -68,12 +68,12 @@ guess with the same salt and compares the results.
 | Group | Example | Words used |
 |---|---|---|
 | Simple changes | `dragon` to `Dragon`, `DRAGON`, `dr@g0n` | Top 100,000 |
-
-The plain dictionary still tries **every** word on the list, so an exact match anywhere is found
-quickly. The rules, which cost about 100 guesses per word, run on the most common words only.
 | Popular endings, with or without a capital | `Dragon321&`, `dragon@2025`, `Dragon1999` | Top 10,000 |
 | Swapped symbols and popular endings | `P@ssw0rd321&` | Top 1,000 |
 | Wide endings: every number up to 999 | `Password47#`, `dragon$908` | Top 1,000 |
+
+The plain dictionary still tries **every** word on the list, so an exact match anywhere is found
+quickly. The rules make many guesses per word, so they run on the most common words only.
 
 Endings are **built from parts**. `popular_endings` joins 13 numbers and 3 recent years with all 32
 keyboard symbols, in both orders, and adds older years: about 1,100 endings. `wide_endings` adds
@@ -359,4 +359,68 @@ git add docs/THREAT_MODEL.md fortify/templates/index.html
 git commit -m "Add threat model"
 git add README.md STATUS.md docs/WALKTHROUGH.md
 git commit -m "Update README, walkthrough and project status"
+```
+
+---
+
+## Module 13: The two scores
+
+**Files:** `core/rarity.py`, `core/analyzer.py`
+
+### How zxcvbn gets its score
+
+1. **Find pieces.** It looks for known words, names, keyboard patterns, repeats, sequences and dates.
+2. **Count guesses for each piece.** A word costs its place on zxcvbn's list, so the 500th word takes 500
+   guesses. Capitals and symbol swaps multiply that. Unrecognised characters cost 10 guesses each.
+3. **Pick the cheapest split.** Pieces can overlap, so it chooses the split with the fewest guesses.
+4. **Combine them.** It multiplies the guesses, multiplies again for the possible orders of the pieces,
+   and adds 10,000 for each extra piece (10,000, then 10,000 squared, and so on).
+5. **Turn guesses into a score.**
+
+| Score | Guesses needed |
+|---|---|
+| 0 | Under 1,000 |
+| 1 | 1,000 to 1 million |
+| 2 | 1 million to 100 million |
+| 3 | 100 million to 10 billion |
+| 4 | Over 10 billion |
+
+Example: `Dragon2015` is a word (50 guesses) and a year (50 guesses). There are 2 possible orders, so
+50 x 50 x 2 + 10,000 = 15,000 guesses. That scores 1.
+
+### How the Fortify score works
+
+It uses the same idea, but with Fortify's 1,601,991 words.
+
+1. Look for the whole password on the list. Its place is its number of guesses.
+2. Otherwise, find the cheapest way to build it from listed words, patterns and single characters.
+3. Multiply the guesses together.
+4. Give one point for every 100 times more guesses: 100 guesses is 1 point, 10,000 is 2, and 10^20 is 10.
+
+| Piece | Guesses |
+|---|---|
+| Listed word | Its place on the list, but at least 100 when joined to something else |
+| Passphrase word that is not on the list | 7,776, the size of the EFF list |
+| Capital first letter, all capitals, or symbol swaps | Times 2 for each |
+| Year, sequence, keyboard walk, full date | 100, 1,000, 10,000 and 100,000 |
+| Repeat | One copy, times the number of copies |
+| Single character | 10 for a digit, 26 or 52 for a letter, 33 for a symbol |
+
+Example: `Dragon2015` is a listed word (100) and a year (100), with a capital that is covered by the
+100 minimum. 100 x 100 = 10,000 guesses, which is 2 points.
+
+The cheapest split is found by **dynamic programming**: work out the cheapest way to build the first
+character, then the first two, and so on, reusing each earlier answer.
+
+**Be ready to explain:** why can the scores disagree? They know different things.
+`correcthorsebatterystaple` gets 4 out of 4 from zxcvbn, which sees four separate words. Fortify gives it
+2 out of 10, because the whole phrase is on its list. For random text it is the other way round:
+zxcvbn allows only 10 guesses per character, so it is more cautious.
+
+**Be ready to explain:** why count in powers of ten? The numbers get huge. Adding powers is the same
+as multiplying guesses, and each point then means the same thing: 100 times harder.
+
+```bash
+git add fortify tests README.md STATUS.md docs/WALKTHROUGH.md
+git commit -m "Add Fortify score, explain both scores and list sample passwords"
 ```

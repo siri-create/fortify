@@ -58,18 +58,20 @@ function clearToolResults() {
   });
 }
 
-function setMeter(score) {
-  const meter = document.querySelector(".meter");
-  meter.dataset.score = score === null ? "" : score;
-  [...meter.children].forEach((part, i) => part.classList.toggle("on", score !== null && i <= score));
+// "lit" is how many blocks to fill. "level" picks the colour, from 0 (worst) to 4 (best).
+function setMeter(id, lit, level) {
+  const meter = $(id);
+  meter.dataset.level = level;
+  [...meter.children].forEach((part, i) => part.classList.toggle("on", i < lit));
 }
 
 function clearReport() {
   lastReport = null;
   $("report").hidden = true;
-  setMeter(null);
-  $("label").textContent = "Nothing entered yet";
-  $("score").textContent = "";
+  setMeter("zxcvbn-meter", 0, "");
+  setMeter("fortify-meter", 0, "");
+  ["label", "fortify-label"].forEach((id) => { $(id).textContent = "Nothing entered yet"; });
+  ["score", "fortify-score"].forEach((id) => { $(id).textContent = ""; });
 }
 
 function drawStrip() {
@@ -114,12 +116,84 @@ function drawPolicies(policies) {
   }));
 }
 
+// Turns a power of ten into words: 3 becomes "1,000" and 7.1 becomes "13 million".
+function guessesText(power) {
+  if (power >= 15) return `10^${Math.round(power)}`;
+  const value = Number((10 ** power).toPrecision(2));
+  for (const [size, name] of [[1e12, "trillion"], [1e9, "billion"], [1e6, "million"]]) {
+    if (value >= size) return `${number(value / size)} ${name}`;
+  }
+  return number(Math.round(value));
+}
+
+const PIECE_NAMES = {
+  // zxcvbn's names
+  dictionary: "Known word", spatial: "Keyboard pattern", repeat: "Repeat", sequence: "Sequence",
+  regex: "Recent year", date: "Date", bruteforce: "Not recognised",
+  // Fortify's names
+  word: "Listed word", passphrase: "Passphrase word", keyboard: "Keyboard walk", year: "Year",
+  character: "Single character",
+};
+
+function pieceTable(pieces) {
+  // Neighbouring single characters share one row, which keeps the table short.
+  const rows = [];
+  pieces.forEach((piece) => {
+    const last = rows[rows.length - 1];
+    if (last && piece.kind === "character" && last.kind === "character") {
+      last.end = piece.end;
+      last.guesses_log10 += piece.guesses_log10;
+    } else {
+      rows.push({ ...piece });
+    }
+  });
+  return table(["Characters", "Seen as", "Guesses"], rows.map((row) => {
+    const single = row.end - row.start === 1;
+    let name = PIECE_NAMES[row.kind] || row.kind;
+    if (row.kind === "character" && !single) name = "Single characters";
+    if (row.rank) name += `, number ${number(row.rank)}`;
+    return [single ? `${row.end}` : `${row.start + 1} to ${row.end}`, name,
+      guessesText(row.guesses_log10)];
+  }));
+}
+
+function drawFortifyScore(fortify) {
+  const level = Math.max(0, Math.ceil(fortify.score / 2) - 1);
+  setMeter("fortify-meter", fortify.score, level);
+  $("fortify-label").textContent = fortify.label;
+  $("fortify-score").textContent = `${fortify.score} out of ${fortify.max_score}`;
+
+  $("fortify-rank").textContent = fortify.list_rank
+    ? `This password is number ${number(fortify.list_rank)} of the ${number(fortify.list_size)} on the list.`
+    : `This password is not one of the ${number(fortify.list_size)} on the list.`;
+  $("fortify-pieces").replaceChildren(pieceTable(fortify.pieces));
+  $("fortify-total").textContent = `Multiplied together: about ${guessesText(fortify.guesses_log10)} ` +
+    "guesses. Every 100 times more guesses adds 1 point, so 10 points needs 10^20 guesses.";
+}
+
+function drawZxcvbnWorking(report) {
+  $("zxcvbn-pieces").replaceChildren(pieceTable(report.zxcvbn.pieces));
+  $("zxcvbn-total").textContent =
+    `Total: about ${guessesText(report.zxcvbn.guesses_log10)} guesses, which scores ${report.score}.`;
+  const bands = table(["Score", "Guesses needed"], [
+    ["0", "Under 1,000"], ["1", "1,000 to 1 million"], ["2", "1 million to 100 million"],
+    ["3", "100 million to 10 billion"], ["4", "Over 10 billion"],
+  ]);
+  const current = bands.querySelectorAll("tbody tr")[report.score];
+  current.classList.add("current");
+  current.lastElementChild.append(make("small", "This password"));
+  $("zxcvbn-bands").replaceChildren(bands);
+}
+
 function drawReport(report) {
   lastReport = report;
   $("report").hidden = false;
-  setMeter(report.score);
+  setMeter("zxcvbn-meter", report.score + 1, report.score);
   $("label").textContent = report.label;
-  $("score").textContent = `zxcvbn score ${report.score} out of 4`;
+  $("score").textContent = `${report.score} out of 4`;
+
+  drawFortifyScore(report.fortify);
+  drawZxcvbnWorking(report);
 
   drawStrip();
   drawFindings(report.findings);
@@ -152,7 +226,7 @@ async function analyze() {
   } catch (error) {
     if (asked !== version) return;
     clearReport();
-    $("label").textContent = "Not checked";
+    ["label", "fortify-label"].forEach((id) => { $(id).textContent = "Not checked"; });
     showError($("entry-error"), error.message);
   }
 }

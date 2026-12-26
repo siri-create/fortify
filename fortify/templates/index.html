@@ -29,13 +29,29 @@
       <p id="privacy" class="note">Use an example, not a password you rely on. What you type goes
         only to the Fortify server on this computer, and is not stored or logged.</p>
 
-      <div class="meter" aria-hidden="true">
-        <span></span><span></span><span></span><span></span><span></span>
+      <div class="meters">
+        <div>
+          <h3>zxcvbn score</h3>
+          <div id="zxcvbn-meter" class="meter" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <p class="verdict" aria-live="polite">
+            <strong id="label">Nothing entered yet</strong>
+            <span id="score"></span>
+          </p>
+        </div>
+        <div>
+          <h3>Fortify score</h3>
+          <div id="fortify-meter" class="meter ten" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <p class="verdict" aria-live="polite">
+            <strong id="fortify-label">Nothing entered yet</strong>
+            <span id="fortify-score"></span>
+          </p>
+        </div>
       </div>
-      <p class="verdict" aria-live="polite">
-        <strong id="label">Nothing entered yet</strong>
-        <span id="score"></span>
-      </p>
     </section>
 
     <div id="report" hidden>
@@ -48,6 +64,26 @@
       <section class="card" aria-labelledby="advice-title">
         <h2 id="advice-title">How to improve it</h2>
         <ol id="advice"></ol>
+      </section>
+
+      <section class="card" aria-labelledby="zxcvbn-title">
+        <h2 id="zxcvbn-title">How the zxcvbn score is worked out</h2>
+        <p>zxcvbn splits the password into pieces and estimates how many guesses an attacker needs for
+          each one. It multiplies them, adds extra for having several pieces, and turns the total
+          into a score from 0 to 4.</p>
+        <div id="zxcvbn-pieces"></div>
+        <p id="zxcvbn-total"></p>
+        <div id="zxcvbn-bands"></div>
+      </section>
+
+      <section class="card" aria-labelledby="fortify-title">
+        <h2 id="fortify-title">How the Fortify score is worked out</h2>
+        <p>Fortify looks for the password in its list of common passwords. It then finds the cheapest
+          way to build the password from listed words, patterns and single characters. The rarer the
+          pieces, the higher the score out of 10.</p>
+        <p id="fortify-rank"></p>
+        <div id="fortify-pieces"></div>
+        <p id="fortify-total"></p>
       </section>
 
       <section class="card wide" aria-labelledby="metrics-title">
